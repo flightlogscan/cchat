@@ -98,6 +98,8 @@ const call = async (method: string, path: string, body?: object): Promise<unknow
 
 export const signOut = () => call('DELETE', '/sessions')
 
+export const deleteAccount = () => call('DELETE', '/me')
+
 export const fetchMe = async () => (await call('GET', '/me')) as Me
 
 export const saveName = async (name: string) =>
