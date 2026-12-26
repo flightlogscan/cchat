@@ -83,15 +83,6 @@ export const loadChats = async () => {
 
 export const start = () => Promise.all([loadMe(), loadChats()])
 
-export const signIn = async (name: string) => {
-  try {
-    await api.signIn(name)
-    await start()
-  } catch (error) {
-    report(error)
-  }
-}
-
 export const rename = async (typed: string) => {
   try {
     const { name } = await api.saveName(typed)

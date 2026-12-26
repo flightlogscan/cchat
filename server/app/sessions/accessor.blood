@@ -6,23 +6,21 @@ const FIND_SESSION: str = """
     WHERE s.token = ? AND s.created_at > unixepoch() - ?
     """
 
-priv fn save_dev_user(name: str) -> User needs { Db } fails { Problem } {
-    let user = one_row(
-        """
-        INSERT INTO users (provider, account_id, name) VALUES ('dev', ?1, ?1)
-        ON CONFLICT (provider, account_id) DO UPDATE SET account_id = excluded.account_id
-        RETURNING id, name
-        """,
-        [text(name)],
-    )?
+const SAVE_USER: str = """
+    INSERT INTO users (provider, account_id, name) VALUES (?, ?, ?)
+    ON CONFLICT (provider, account_id) DO UPDATE SET account_id = excluded.account_id
+    RETURNING id, name
+    """
+
+const INSERT_SESSION: str = "INSERT INTO sessions (token, user_id) VALUES (lower(hex(randomblob(32))), ?) RETURNING token"
+
+priv fn save_user(provider: str, account: str, name: str) -> User needs { Db } fails { Problem } {
+    let user = one_row(SAVE_USER, [text(provider), text(account), text(name)])?
     User { id: user.int("id"), name: user.text("name") }
 }
 
 priv fn insert_session(user: i64) -> str needs { Db } fails { Problem } {
-    one_row(
-        "INSERT INTO sessions (token, user_id) VALUES (lower(hex(randomblob(32))), ?) RETURNING token",
-        [int(user)],
-    )?.text("token")
+    one_row(INSERT_SESSION, [int(user)])?.text("token")
 }
 
 priv fn delete_session(token: str) needs { Db } fails { Problem } {

@@ -8,6 +8,18 @@ pub service App {
     @artery.post("/sessions")
     fn sign_in(@artery.from(json) body: SignIn) -> artery.Response fails { Problem }
 
+    @artery.get("/sign-in/{provider}")
+    fn start_sign_in_with(provider: str) -> artery.Response
+
+    @artery.get("/sign-in/{provider}/callback")
+    fn finish_sign_in_with(
+        provider: str,
+        @artery.from(cookie) sign_in_attempt: Option<str>,
+        @artery.from(query) state: Option<str>,
+        @artery.from(query) code: Option<str>,
+        @artery.from(query) error: Option<str>,
+    ) -> artery.Response
+
     @artery.delete("/sessions")
     fn sign_out(@artery.from(cookie) sid: Option<str>) -> artery.Response fails { Problem }
 
@@ -60,7 +72,7 @@ pub service App {
     fn events(@artery.from(cookie) sid: Option<str>) -> artery.Response fails { Problem }
 }
 
-pub layer App.Live: App needs { Db, Inbox, artery.Vars } {
+pub layer App.Live: App needs { Db, Inbox, artery.Vars, artery.Fetch } {
     fn health() -> str { "ok" }
 
     fn sign_in(body: SignIn) -> artery.Response fails { Problem } {
@@ -68,6 +80,33 @@ pub layer App.Live: App needs { Db, Inbox, artery.Vars } {
         let res = reply(201, signed_in.user)
         res.headers.set("set-cookie", session_cookie(signed_in.token, SESSION_SECONDS))
         res
+    }
+
+    fn start_sign_in_with(provider: str) -> artery.Response {
+        try {
+            let started = start_sign_in(provider)?
+            let res = artery.Response.redirect(started.address)
+            let attempt = started.attempt
+            res.headers.set("set-cookie", attempt_cookie("${attempt.state}.${attempt.verifier}", ATTEMPT_SECONDS))
+            res
+        } catch { Problem { message, .. } => sign_in_failed(message) }
+    }
+
+    fn finish_sign_in_with(
+        provider: str,
+        sign_in_attempt: Option<str>,
+        state: Option<str>,
+        code: Option<str>,
+        error: Option<str>,
+    ) -> artery.Response {
+        if error is .Some("access_denied") { return artery.Response.redirect("/") }
+        try {
+            let signed_in = finish_sign_in(provider, sign_in_attempt, state, code)?
+            let res = artery.Response.redirect("/")
+            res.headers.add("set-cookie", session_cookie(signed_in.token, SESSION_SECONDS))
+            res.headers.add("set-cookie", attempt_cookie("", 0))
+            res
+        } catch { Problem { message, .. } => sign_in_failed(message) }
     }
 
     fn sign_out(sid: Option<str>) -> artery.Response fails { Problem } {
@@ -145,4 +184,14 @@ pub layer App.Live: App needs { Db, Inbox, artery.Vars } {
 
 priv fn session_cookie(token: str, max_age: i64) -> str {
     "sid=$token; HttpOnly; Secure; SameSite=Lax; Path=/; Max-Age=$max_age"
+}
+
+priv fn attempt_cookie(attempt: str, max_age: i64) -> str {
+    "sign_in_attempt=$attempt; HttpOnly; Secure; SameSite=Lax; Path=/sign-in; Max-Age=$max_age"
+}
+
+priv fn sign_in_failed(reason: str) -> artery.Response {
+    let res = artery.Response.redirect("/#/sign-in-failed")
+    res.log = reason.clone()
+    res
 }

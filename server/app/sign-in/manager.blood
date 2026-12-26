@@ -1,0 +1,34 @@
+namespace cchat
+
+const ATTEMPT_SECONDS: i64 = 10 * 60
+const NAMELESS: str = "New friend"
+
+priv fn start_sign_in(name: str) -> Started needs { Db, artery.Vars } fails { Problem } {
+    let provider = provider_named(name)?
+    let attempt = new_attempt()?
+    let address = provider_address(provider, attempt)?
+    Started { address, attempt }
+}
+
+priv fn finish_sign_in(
+    name: str,
+    attempt: Option<str>,
+    state: Option<str>,
+    code: Option<str>,
+) -> SignedIn needs { Db, artery.Vars, artery.Fetch } fails { Problem } {
+    let provider = provider_named(name)?
+    let .Some(verifier) = verifier_for(attempt ?? "", state ?? "") else { fail problem(400, "sign-in: the state doesn't match") }
+    let .Some(granted) = code else { fail problem(400, "sign-in: no code") }
+    let account = provider_account(provider, granted, verifier)?
+    if account.id.is_empty() { fail problem(502, "sign-in: the account has no id") }
+    let shown = try { clean_name(account.name ?? "")? } catch { Problem { .. } => NAMELESS.clone() }
+    let user = save_user(provider_name(provider), account.id, shown)?
+    let token = insert_session(user.id)?
+    SignedIn { user, token }
+}
+
+priv fn verifier_for(attempt: str, state: str) -> Option<str> {
+    let parts = attempt.split(".")
+    if parts.len() != 2 || parts[0].is_empty() || parts[0] != state { return .None }
+    .Some(parts[1].clone())
+}

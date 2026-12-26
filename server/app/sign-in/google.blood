@@ -1,0 +1,56 @@
+namespace cchat
+
+const GOOGLE_SIGN_IN: str = "https://accounts.google.com/o/oauth2/v2/auth"
+const GOOGLE_TOKENS: str = "https://oauth2.googleapis.com/token"
+const GOOGLE_PROFILE: str = "https://openidconnect.googleapis.com/v1/userinfo"
+
+@derive(std.Json)
+struct GoogleToken { access_token: str }
+
+@derive(std.Json)
+struct GoogleProfile { sub: str, name: Option<str> }
+
+priv fn google_address(callback: str, attempt: Attempt) -> str needs { artery.Vars } fails { Problem } {
+    let challenge = std.enc.base64_str(std.crypto.sha256(std.bytes.of_str(attempt.verifier)), .UrlNoPad)
+    let query = form_encode([
+        ("response_type", "code"),
+        ("scope", "openid profile"),
+        ("client_id", setting("GOOGLE_CLIENT_ID")?),
+        ("redirect_uri", callback.clone()),
+        ("state", attempt.state.clone()),
+        ("code_challenge", challenge),
+        ("code_challenge_method", "S256"),
+    ])
+    "$GOOGLE_SIGN_IN?$query"
+}
+
+priv fn google_account(callback: str, code: str, verifier: str) -> Account needs { artery.Vars, artery.Fetch } fails { Problem } {
+    let token = trade_code([
+        ("grant_type", "authorization_code"),
+        ("code", code.clone()),
+        ("client_id", setting("GOOGLE_CLIENT_ID")?),
+        ("client_secret", setting("GOOGLE_CLIENT_SECRET")?),
+        ("redirect_uri", callback.clone()),
+        ("code_verifier", verifier.clone()),
+    ])?
+    let profile = load_profile(token)?
+    Account { id: profile.sub.clone(), name: profile.name.clone() }
+}
+
+priv fn trade_code(fields: Vec<(str, str)>) -> GoogleToken needs { artery.Fetch } fails { Problem } {
+    let req = artery.Request { method: "POST", url: GOOGLE_TOKENS, body: std.bytes.of_str(form_encode(fields)) }
+    req.headers.set("content-type", "application/x-www-form-urlencoded")
+    ask_google<GoogleToken>(req)?
+}
+
+priv fn load_profile(token: GoogleToken) -> GoogleProfile needs { artery.Fetch } fails { Problem } {
+    let req = artery.Request { method: "GET", url: GOOGLE_PROFILE }
+    req.headers.set("authorization", "Bearer ${token.access_token}")
+    ask_google<GoogleProfile>(req)?
+}
+
+priv fn ask_google<T: std.Json>(req: artery.Request) -> T needs { artery.Fetch } fails { Problem } {
+    let res = try { artery.Fetch.send(req)? } catch { e => fail problem(502, "google: ${e.reason}") }
+    if res.status != 200 { fail problem(502, "google: ${req.url} answered ${res.status}") }
+    try { std.json.decode<T>(res.text_body())? } catch { std.json.Bad { .. } => fail problem(502, "google: ${req.url} sent an unexpected body") }
+}

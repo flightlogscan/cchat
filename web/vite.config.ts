@@ -7,6 +7,7 @@ const server = process.env.SERVER_URL ?? 'http://localhost:8787'
 const apiPaths = [
   '/health',
   '/sessions',
+  '/sign-in',
   '/me',
   '/toilets',
   '/location-checks',
