@@ -1,4 +1,4 @@
-- `server/`: Blood 0.0.21 with Artery. Needs Node 24, Clang, `wasm-ld` and `~/.blood/bin` on `PATH`.
+- `server/`: Blood 0.0.23 with Artery. Needs Node 24, Clang, `wasm-ld` and `~/.blood/bin` on `PATH`.
 - In `server/app`, `app.blood` is the controller: routes and responses. Each topic folder has `types.blood`, `manager.blood` for decisions and `accessor.blood` for all its SQL. Only managers call accessors.
 - `web/`: React and Vite. `npm run dev` proxies API calls to the server on port 8787.
 - `npm run demo` in `web/` signs you in to a new account with made-up friends on the local server, and pretends you're at a toilet. Add `?at=work`, `away`, `vague` or `off` to the address to be elsewhere.
