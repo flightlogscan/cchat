@@ -42,12 +42,16 @@ afterAll(async () => {
 const get = async (path: string) =>
   (await fetch(url + path, { headers: { accept: 'text/html' } })).text()
 
-test.each(['/me', '/chats', '/chats/1/messages', '/toilets/home', '/chats?after=1'])(
-  'sends %s to the backend',
-  async (path) => {
-    expect(await get(path)).toBe(`backend ${path}`)
-  },
-)
+test.each([
+  '/me',
+  '/chats',
+  '/chats/1/messages',
+  '/toilets/home',
+  '/chats?after=1',
+  '/sign-in/google/callback?code=1',
+])('sends %s to the backend', async (path) => {
+  expect(await get(path)).toBe(`backend ${path}`)
+})
 
 test.each(['/', '/menu', '/chatsworth'])('serves %s from the web app', async (path) => {
   expect(await get(path)).toContain('<title>CrapChat: The “Number 2” app</title>')

@@ -1,0 +1,50 @@
+namespace cchat
+
+priv fn new_attempt() -> Attempt needs { Db } fails { Problem } {
+    let row = one_row("SELECT lower(hex(randomblob(32))) AS state, lower(hex(randomblob(32))) AS verifier", [])?
+    Attempt { state: row.text("state"), verifier: row.text("verifier") }
+}
+
+priv fn provider_named(name: str) -> Provider fails { Problem } {
+    match name {
+        "google" => .Google,
+        _ => fail problem(404, "sign-in: no provider called $name"),
+    }
+}
+
+priv fn provider_name(provider: Provider) -> str {
+    match provider {
+        .Google => "google",
+    }
+}
+
+priv fn provider_address(provider: Provider, attempt: Attempt) -> str needs { artery.Vars } fails { Problem } {
+    match provider {
+        .Google => google_address(callback_for(provider)?, attempt)?,
+    }
+}
+
+priv fn provider_account(
+    provider: Provider,
+    code: str,
+    verifier: str,
+) -> Account needs { artery.Vars, artery.Fetch } fails { Problem } {
+    match provider {
+        .Google => google_account(callback_for(provider)?, code, verifier)?,
+    }
+}
+
+priv fn callback_for(provider: Provider) -> str needs { artery.Vars } fails { Problem } {
+    "${setting("APP_ORIGIN")?}/sign-in/${provider_name(provider)}/callback"
+}
+
+priv fn setting(name: str) -> str needs { artery.Vars } fails { Problem } {
+    let value = artery.Vars.get(name) ?? ""
+    if value.is_empty() { fail problem(501, "sign-in: $name is missing") }
+    value
+}
+
+priv fn form_encode(fields: Vec<(str, str)>) -> str {
+    let encoded = ["${field.0}=${artery.url_encode(field.1)}" for field in fields]
+    std.text.join(encoded, "&")
+}

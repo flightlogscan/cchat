@@ -23,12 +23,6 @@
   font: 400 var(--title-3) var(--serif);
 }
 
-.sign-in form {
-  display: grid;
-  width: 100%;
-  gap: 12px;
-}
-
 @container (height < 560px) {
   .sign-in {
     padding: 16px 24px;

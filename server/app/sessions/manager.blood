@@ -5,8 +5,9 @@ const SESSION_SECONDS: i64 = 90 * 24 * 60 * 60
 priv fn seconds_open(s: Session) -> i64 { std.num.max(s.open_until - s.now, 0) }
 
 priv fn start_session(body: SignIn) -> SignedIn needs { Db, artery.Vars } fails { Problem } {
-    if (artery.Vars.get("DEV_SIGN_IN") ?? "") != "1" { fail problem(501, "Google sign-in isn't built yet.") }
-    let user = save_dev_user(clean_name(body.name)?)?
+    if (artery.Vars.get("DEV_SIGN_IN") ?? "") != "1" { fail problem(501, "Sign in with Google.") }
+    let name = clean_name(body.name)?
+    let user = save_user("dev", name, name)?
     let token = insert_session(user.id)?
     SignedIn { user, token }
 }

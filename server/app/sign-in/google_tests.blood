@@ -1,0 +1,12 @@
+namespace cchat
+
+test "the address sent to Google proves who started the sign-in" {
+    provide { artery.Testing } {
+        set_up_google()
+        let attempt = Attempt { state: "state", verifier: "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk" }
+        let address = provider_address(.Google, attempt)?
+        assert address.contains("code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&")
+        assert address.contains("redirect_uri=https%3A%2F%2Fcrapchat.test%2Fsign-in%2Fgoogle%2Fcallback&")
+        assert !address.contains("dBjftJeZ4CVP") && !address.contains("secret")
+    }
+}

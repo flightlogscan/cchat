@@ -1,0 +1,65 @@
+namespace cchat
+
+priv fn set_up_google() needs { artery.VarsControl } {
+    artery.VarsControl.set("APP_ORIGIN", "https://crapchat.test")
+    artery.VarsControl.set("GOOGLE_CLIENT_ID", "client")
+    artery.VarsControl.set("GOOGLE_CLIENT_SECRET", "secret")
+}
+
+priv fn return_from_google(query: str) -> artery.Request {
+    let req = artery.Request.of("GET", "/sign-in/google/callback?$query")
+    req.headers.set("cookie", "sign_in_attempt=state.dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+    req
+}
+
+test "a sign-in someone else started never reaches Google" {
+    provide { artery.Testing, Db.Memory, Inbox.Live, App.Live } {
+        set_up_google()
+        for query in ["code=code&state=other", "code=code", "code=code&state=", "state=state"] {
+            let res = App.handle(return_from_google(query))
+            assert res.headers.get("location") == .Some("/#/sign-in-failed")
+            assert res.headers.get("set-cookie") is .None
+        }
+        let without_cookie = App.handle(artery.Request.of("GET", "/sign-in/google/callback?code=code&state="))
+        assert without_cookie.headers.get("location") == .Some("/#/sign-in-failed")
+        assert artery.FetchControl.sent().is_empty()
+    }
+}
+
+test "a code Google refuses signs nobody in" {
+    provide { artery.Testing, Db.Memory, Inbox.Live, App.Live } {
+        set_up_google()
+        artery.FetchControl.reply(GOOGLE_TOKENS, artery.Response.json(400, "{\"error\":\"invalid_grant\"}"))
+        let res = App.handle(return_from_google("code=code&state=state"))
+        assert res.headers.get("location") == .Some("/#/sign-in-failed")
+        assert res.headers.get("set-cookie") is .None
+    }
+}
+
+test "canceling at Google goes back without an error" {
+    provide { artery.Testing, Db.Memory, Inbox.Live, App.Live } {
+        set_up_google()
+        let res = App.handle(return_from_google("error=access_denied&state=state"))
+        assert res.headers.get("location") == .Some("/")
+        assert res.headers.get("set-cookie") is .None
+    }
+}
+
+test "a code Google accepts signs its account in" {
+    provide { artery.Testing, Db.Memory, Inbox.Live, App.Live } {
+        set_up_google()
+        artery.FetchControl.reply(GOOGLE_TOKENS, artery.Response.json(200, "{\"access_token\":\"pass\",\"expires_in\":3599}"))
+        artery.FetchControl.reply(GOOGLE_PROFILE, artery.Response.json(200, "{\"sub\":\"1234\",\"name\":\"Ada\",\"picture\":\"\"}"))
+        artery.D1Control.answer(SAVE_USER, [artery.Row { columns: ["id", "name"], values: [int(1), text("Ada")] }])
+        artery.D1Control.answer(INSERT_SESSION, [artery.Row { columns: ["token"], values: [text("fresh")] }])
+        let res = App.handle(return_from_google("code=a%2Fb&state=state"))
+        assert res.headers.get("location") == .Some("/")
+        assert (res.headers.get("set-cookie") ?? "").starts_with("sid=fresh; HttpOnly; Secure;")
+        let sent = artery.FetchControl.sent()
+        let form = sent[0].text()
+        assert artery.form_param(form, "code") == .Some("a/b")
+        assert artery.form_param(form, "client_secret") == .Some("secret")
+        assert artery.form_param(form, "code_verifier") == .Some("dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk")
+        assert sent[1].headers.get("authorization") == .Some("Bearer pass")
+    }
+}
