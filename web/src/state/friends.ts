@@ -60,14 +60,14 @@ export const usePeople = (typed: string) => {
     }
   }, [username])
 
-  const update = (person: api.Person) => {
-    setFound(
-      (current) =>
-        current && {
-          ...current,
-          people: current.people.map((p) => (p.id === person.id ? person : p)),
-        },
-    )
+  const change = (edit: (people: api.Person[]) => api.Person[]) => {
+    setFound((current) => current && { ...current, people: edit(current.people) })
   }
-  return { people: found?.username === username ? found.people : undefined, update }
+  const update = (person: api.Person) => {
+    change((people) => people.map((p) => (p.id === person.id ? person : p)))
+  }
+  const remove = (id: number) => {
+    change((people) => people.filter((p) => p.id !== id))
+  }
+  return { people: found?.username === username ? found.people : undefined, update, remove }
 }

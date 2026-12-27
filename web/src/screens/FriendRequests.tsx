@@ -1,3 +1,4 @@
+import type { Person } from '../state/api.ts'
 import { declineFriend, requestFriend } from '../state/friends.ts'
 import { useStore } from '../state/store.ts'
 import { RoundButton, SmallButton } from '../ui/buttons.tsx'
@@ -5,7 +6,7 @@ import '../ui/Card.css'
 import { PersonRow } from '../ui/PersonRow.tsx'
 import './FriendRequests.css'
 
-export const FriendRequests = () => {
+export const FriendRequests = ({ onOpen }: { onOpen: (person: Person) => void }) => {
   const requests = useStore((state) => state.requests)
   if (requests.length === 0) return null
   return (
@@ -15,7 +16,13 @@ export const FriendRequests = () => {
       </h2>
       <ul className="card">
         {requests.map((person) => (
-          <PersonRow key={person.id} person={person}>
+          <PersonRow
+            key={person.id}
+            person={person}
+            onOpen={() => {
+              onOpen(person)
+            }}
+          >
             <SmallButton
               aria-label={`Accept ${person.name}`}
               onClick={() => void requestFriend(person.id)}

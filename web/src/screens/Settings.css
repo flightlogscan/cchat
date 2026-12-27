@@ -1,0 +1,9 @@
+.settings {
+  display: grid;
+  gap: 20px;
+  padding-top: 20px;
+}
+
+.sign-out {
+  color: var(--red);
+}

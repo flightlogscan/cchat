@@ -1,0 +1,4 @@
+namespace cchat
+
+@derive(std.Json)
+pub struct Report { pub id: i64, pub reason: str }

@@ -1,0 +1,18 @@
+namespace cchat
+
+priv fn block_person(s: Session, id: i64) -> Blocked needs { Db, Inbox } fails { Problem } {
+    if id == s.user { fail problem(400, "That's you.") }
+    if !insert_block(s.user, id)? { fail problem(404, "No such person.") }
+    delete_request(s.user, id)?
+    delete_request(id, s.user)?
+    Blocked { id, missed: tell_blocked(id) }
+}
+
+priv fn unblock_person(s: Session, id: i64) -> Blocked needs { Db, Inbox } fails { Problem } {
+    delete_block(s.user, id)?
+    Blocked { id, missed: tell_blocked(id) }
+}
+
+priv fn tell_blocked(id: i64) -> str needs { Inbox } {
+    try { tell_friend(id)?; "" } catch { artery.BindingError { reason, .. } => "live update: $reason" }
+}

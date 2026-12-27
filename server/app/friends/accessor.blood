@@ -8,10 +8,14 @@ priv fn insert_invite(user: i64, expires_at: i64) -> Invite needs { Db } fails {
     Invite { code: made.text("code") }
 }
 
-priv fn load_inviter(code: str, now: i64) -> Option<Inviter> needs { Db } fails { Problem } {
+priv fn load_inviter(user: i64, code: str, now: i64) -> Option<Inviter> needs { Db } fails { Problem } {
     let found = first_row(
-        "SELECT u.id, u.name FROM invites i JOIN users u ON u.id = i.user_id WHERE i.code = ? AND i.expires_at > ?",
-        [text(code), int(now)],
+        """
+        SELECT u.id, u.name FROM invites i JOIN users u ON u.id = i.user_id
+        WHERE i.code = ?2 AND i.expires_at > ?3
+            AND NOT EXISTS (SELECT 1 FROM kept_apart WHERE user_id = ?1 AND other_id = u.id)
+        """,
+        [int(user), text(code), int(now)],
     )?
     if found is .Some(row) { .Some(Inviter { id: row.int("id"), name: row.text("name") }) } else { .None }
 }

@@ -35,7 +35,7 @@ priv fn request_friend_now(s: Session, id: i64) -> Requested needs { Db, Inbox }
     if person.friendship == "friends" || person.friendship == "sent" { return Requested { person, missed: "" } }
     let accepting = person.friendship == "received"
     if accepting { let _ = befriend(s.user, id)? } else { insert_request(s.user, id)? }
-    let missed = try { tell_friend(s, id)?; "" } catch { artery.BindingError { reason, .. } => "live update: $reason" }
+    let missed = try { tell_friend(id)?; "" } catch { artery.BindingError { reason, .. } => "live update: $reason" }
     Requested { person: Person { friendship: if accepting { "friends" } else { "sent" }, ..person }, missed }
 }
 
@@ -49,11 +49,11 @@ priv fn delete_account(s: Session) -> Deleted needs { Db, Inbox } fails { Proble
     delete_user(s.user)?
     let missed = 0u64
     for id in connections {
-        try { tell_friend(s, id)? } catch { artery.BindingError { .. } => missed += 1 }
+        try { tell_friend(id)? } catch { artery.BindingError { .. } => missed += 1 }
     }
     Deleted { id: s.user, missed: if missed > 0 { "live update: $missed people missed a deletion" } else { "" } }
 }
 
-priv fn tell_friend(s: Session, id: i64) needs { Inbox } fails { artery.BindingError } {
-    Inbox.notify(inbox_of(id), Waiting { kind: "friends", chat: 0, sender: s.user, from: s.name.clone(), unread: 0 })?
+priv fn tell_friend(id: i64) needs { Inbox } fails { artery.BindingError } {
+    Inbox.notify(inbox_of(id), Waiting { kind: "friends", chat: 0, sender: 0, from: "", unread: 0 })?
 }

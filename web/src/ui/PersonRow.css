@@ -2,6 +2,19 @@ li .row-text:has(.person) {
   flex-wrap: wrap;
 }
 
+li:has(> .person-open) {
+  position: relative;
+}
+
+.person-open {
+  position: absolute;
+  inset: 0;
+}
+
+.person-actions {
+  position: relative;
+}
+
 .person {
   display: grid;
   min-width: 0;

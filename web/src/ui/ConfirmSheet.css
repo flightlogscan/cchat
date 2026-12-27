@@ -1,0 +1,9 @@
+.sheet .confirm-message {
+  margin: 4px 12px 24px;
+  text-wrap: balance;
+}
+
+.confirm-buttons {
+  display: grid;
+  gap: 14px;
+}

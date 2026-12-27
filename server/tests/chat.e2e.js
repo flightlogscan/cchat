@@ -351,3 +351,71 @@ test("a new account never gets a deleted one's id", async () => {
 	await first.call("DELETE", "/me");
 	assert.notEqual((await signIn(name)).id, first.id);
 });
+
+test("a block keeps two people apart until it's lifted", async () => {
+	const { ada, bob, code, chat, run } = await friends();
+	for (const user of [ada, bob]) {
+		await user.call("PUT", "/me/username", { username: `${user.name[0].toLowerCase()}_${run}` });
+		await user.call("PUT", "/toilets/home", HOME);
+		await user.call("POST", "/location-checks", at(HOME));
+	}
+	const path = `/chats/${chat}/messages`;
+	await ada.call("POST", path, { text: "hi" });
+	const chats = async (user) => (await user.call("GET", "/chats")).body.map((c) => [c.id, c.unread]);
+	const blocked = async (user) => (await user.call("GET", "/blocks")).body.map((p) => p.id);
+	const finds = async (user, name) => (await user.call("GET", `/people?username=${name}_${run}`)).body.length;
+
+	const bobs = await listen(bob);
+	assert.equal((await ada.call("POST", "/blocks", { id: bob.id })).status, 201);
+	assert.deepEqual(JSON.parse(await bobs.next()), { kind: "friends", chat: 0, sender: 0, from: "", unread: 0 });
+	assert.equal((await ada.call("POST", "/blocks", { id: bob.id })).status, 201);
+	assert.deepEqual([await blocked(ada), await blocked(bob)], [[bob.id], []]);
+
+	for (const [user, other, name] of [[ada, bob, "b"], [bob, ada, "a"]]) {
+		assert.deepEqual(await chats(user), []);
+		assert.equal((await user.call("GET", path)).status, 404);
+		assert.equal((await user.call("POST", path, { text: "hi" })).status, 404);
+		assert.equal(await finds(user, name), 0);
+		assert.equal((await user.call("POST", "/friend-requests", { id: other.id })).status, 404);
+	}
+	assert.equal((await bob.call("GET", `/invites/${code}`)).status, 404);
+	assert.equal((await bob.call("POST", "/friendships", { code })).status, 404);
+
+	await bob.call("DELETE", `/blocks/${ada.id}`);
+	assert.deepEqual(await chats(bob), []);
+	assert.equal((await ada.call("DELETE", `/blocks/${bob.id}`)).status, 200);
+	bobs.close();
+	assert.deepEqual([await chats(ada), await chats(bob)], [[[chat, 0]], [[chat, 1]]]);
+	assert.equal((await bob.call("GET", path)).body[0].content, "hi");
+	assert.equal(await finds(bob, "a"), 1);
+});
+
+test("blocking someone who asked to be friends drops the request for good", async () => {
+	const [ada, bob] = await Promise.all([named("ada"), named("bob")]);
+	await bob.call("POST", "/friend-requests", { id: ada.id });
+	await ada.call("POST", "/blocks", { id: bob.id });
+	assert.deepEqual((await ada.call("GET", "/friend-requests")).body, []);
+	await ada.call("DELETE", `/blocks/${bob.id}`);
+	assert.deepEqual((await ada.call("GET", "/friend-requests")).body, []);
+});
+
+test("blocks and reports name a real other person, and a report a real reason", async () => {
+	const { ada, bob } = await friends();
+	const report = async (id, reason) => (await ada.call("POST", "/reports", { id, reason })).status;
+	const block = async (id) => (await ada.call("POST", "/blocks", { id })).status;
+	assert.deepEqual([await block(ada.id), await block(999999999)], [400, 404]);
+	assert.equal(await report(bob.id, "harassment"), 201);
+	assert.equal(await report(bob.id, "rude"), 400);
+	assert.equal(await report(ada.id, "spam"), 400);
+	assert.equal(await report(999999999, "spam"), 404);
+});
+
+test("an account in blocks and reports can still be deleted", async () => {
+	const { ada, bob } = await friends();
+	for (const [user, other] of [[ada, bob], [bob, ada]]) {
+		await user.call("POST", "/blocks", { id: other.id });
+		await user.call("POST", "/reports", { id: other.id, reason: "spam" });
+	}
+	assert.equal((await ada.call("DELETE", "/me")).status, 200);
+	assert.deepEqual((await bob.call("GET", "/blocks")).body, []);
+});

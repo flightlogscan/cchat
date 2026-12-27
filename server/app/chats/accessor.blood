@@ -1,6 +1,17 @@
 namespace cchat
 
-const FIND_LAST_READ: str = "SELECT last_read_id FROM chat_members WHERE chat_id = ? AND user_id = ?"
+const NOT_KEPT_APART: str = """
+    NOT EXISTS (
+        SELECT 1 FROM chat_members theirs
+        JOIN kept_apart k ON k.user_id = mine.user_id AND k.other_id = theirs.user_id
+        WHERE theirs.chat_id = mine.chat_id
+    )
+    """
+
+const FIND_LAST_READ: str = """
+    SELECT mine.last_read_id FROM chat_members mine
+    WHERE mine.chat_id = ? AND mine.user_id = ? AND $NOT_KEPT_APART
+    """
 
 priv fn load_chats(user: i64) -> Vec<Chat> needs { Db } fails { Problem } {
     let found = rows(
@@ -9,7 +20,7 @@ priv fn load_chats(user: i64) -> Vec<Chat> needs { Db } fails { Problem } {
         FROM chat_members mine
         JOIN chat_members theirs ON theirs.chat_id = mine.chat_id AND theirs.user_id <> mine.user_id
         JOIN users u ON u.id = theirs.user_id
-        WHERE mine.user_id = ?
+        WHERE mine.user_id = ? AND $NOT_KEPT_APART
         ORDER BY (SELECT max(id) FROM messages m WHERE m.chat_id = mine.chat_id) DESC, mine.chat_id DESC
         """,
         [int(user)],

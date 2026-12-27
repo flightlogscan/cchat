@@ -25,8 +25,10 @@ export interface Person {
   id: number
   name: string
   username: string
-  friendship: 'none' | 'sent' | 'received' | 'friends'
+  friendship: 'none' | 'sent' | 'received' | 'friends' | 'blocked'
 }
+
+export type ReportReason = 'spam' | 'harassment' | 'other'
 
 export interface Chat {
   id: number
@@ -117,6 +119,15 @@ export const requestFriend = async (id: number) =>
   (await call('POST', '/friend-requests', { id })) as Person
 
 export const declineFriend = (id: number) => call('DELETE', `/friend-requests/${String(id)}`)
+
+export const fetchBlocked = async () => (await call('GET', '/blocks')) as Person[]
+
+export const block = (id: number) => call('POST', '/blocks', { id })
+
+export const unblock = (id: number) => call('DELETE', `/blocks/${String(id)}`)
+
+export const reportPerson = (id: number, reason: ReportReason) =>
+  call('POST', '/reports', { id, reason })
 
 export const saveToilet = async (place: Place, { lat, lon }: Spot) =>
   (await call('PUT', `/toilets/${place}`, { lat, lon })) as Toilet

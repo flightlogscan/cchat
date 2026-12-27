@@ -1,0 +1,9 @@
+namespace cchat
+
+priv fn insert_report(user: i64, reported: i64, reason: str) -> bool needs { Db } fails { Problem } {
+    let saved = first_row(
+        "INSERT INTO reports (reporter, reported, reason) SELECT ?, id, ? FROM users WHERE id = ? RETURNING id",
+        [int(user), text(reason), int(reported)],
+    )?
+    saved is .Some(_)
+}

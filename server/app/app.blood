@@ -47,6 +47,18 @@ pub service App {
     @artery.delete("/friend-requests/{id}")
     fn decline_friend(@artery.from(cookie) sid: Option<str>, id: i64) -> artery.Response fails { Problem }
 
+    @artery.get("/blocks")
+    fn blocks(@artery.from(cookie) sid: Option<str>) -> artery.Response fails { Problem }
+
+    @artery.post("/blocks")
+    fn block(@artery.from(cookie) sid: Option<str>, @artery.from(json) body: PersonId) -> artery.Response fails { Problem }
+
+    @artery.delete("/blocks/{id}")
+    fn unblock(@artery.from(cookie) sid: Option<str>, id: i64) -> artery.Response fails { Problem }
+
+    @artery.post("/reports")
+    fn report(@artery.from(cookie) sid: Option<str>, @artery.from(json) body: Report) -> artery.Response fails { Problem }
+
     @artery.put("/toilets/{place}")
     fn save_toilet(@artery.from(cookie) sid: Option<str>, place: str, @artery.from(json) body: Pin) -> artery.Response fails { Problem }
 
@@ -157,6 +169,20 @@ pub layer App.Live: App needs { Db, Inbox, artery.Vars, artery.Fetch } {
         reply(200, decline_request(find_session(sid)?, id)?)
     }
 
+    fn blocks(sid: Option<str>) -> artery.Response fails { Problem } { reply(200, load_blocked(find_session(sid)?.user)?) }
+
+    fn block(sid: Option<str>, body: PersonId) -> artery.Response fails { Problem } {
+        reply_blocked(201, block_person(find_session(sid)?, body.id)?)
+    }
+
+    fn unblock(sid: Option<str>, id: i64) -> artery.Response fails { Problem } {
+        reply_blocked(200, unblock_person(find_session(sid)?, id)?)
+    }
+
+    fn report(sid: Option<str>, body: Report) -> artery.Response fails { Problem } {
+        reply(201, report_person(find_session(sid)?, body)?)
+    }
+
     fn save_toilet(sid: Option<str>, place: str, body: Pin) -> artery.Response fails { Problem } {
         reply(200, put_toilet(find_session(sid)?, place, body)?)
     }
@@ -191,6 +217,12 @@ pub layer App.Live: App needs { Db, Inbox, artery.Vars, artery.Fetch } {
     fn events(sid: Option<str>) -> artery.Response fails { Problem } {
         artery.websocket(inbox_of(find_session(sid)?.user))
     }
+}
+
+priv fn reply_blocked(status: u16, changed: Blocked) -> artery.Response {
+    let res = reply(status, PersonId { id: changed.id })
+    res.log = changed.missed.clone()
+    res
 }
 
 priv fn session_cookie(token: str, max_age: i64) -> str {

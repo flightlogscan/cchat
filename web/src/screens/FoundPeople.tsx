@@ -22,15 +22,22 @@ const Friendship = ({ person, onAsked }: { person: Person; onAsked: (person: Per
 interface Props {
   people: Person[] | undefined
   onAsked: (person: Person) => void
+  onOpen: (person: Person) => void
 }
 
-export const FoundPeople = ({ people, onAsked }: Props) => {
+export const FoundPeople = ({ people, onAsked, onOpen }: Props) => {
   if (!people) return null
   if (people.length === 0) return <p role="status">No one has that username.</p>
   return (
     <ul className="card">
       {people.map((person) => (
-        <PersonRow key={person.id} person={person}>
+        <PersonRow
+          key={person.id}
+          person={person}
+          onOpen={() => {
+            onOpen(person)
+          }}
+        >
           <Friendship person={person} onAsked={onAsked} />
         </PersonRow>
       ))}

@@ -1,0 +1,9 @@
+namespace cchat
+
+priv fn report_person(s: Session, report: Report) -> PersonId needs { Db } fails { Problem } {
+    if report.id == s.user { fail problem(400, "That's you.") }
+    let reasons: Vec<str> = ["spam", "harassment", "other"]
+    if !reasons.contains(report.reason) { fail problem(400, "A reason is spam, harassment or other.") }
+    if !insert_report(s.user, report.id, report.reason)? { fail problem(404, "No such person.") }
+    PersonId { id: report.id }
+}

@@ -15,6 +15,8 @@ const apiPaths = [
   '/people',
   '/friend-requests',
   '/friendships',
+  '/blocks',
+  '/reports',
   '/chats',
 ]
 

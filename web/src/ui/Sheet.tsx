@@ -6,19 +6,24 @@ import { useSwipeDown } from './useSwipeDown.ts'
 interface Props {
   title: string
   bar?: ReactNode
+  closeButton?: boolean
+  onBack?: () => void
   onClose: () => void
   children: ReactNode
 }
 
-export const Sheet = ({ title, bar, onClose, children }: Props) => {
+export const Sheet = ({ title, bar, closeButton = true, onBack, onClose, children }: Props) => {
   const dialog = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const swipe = useSwipeDown(dialog, onClose)
 
   useEffect(() => {
     dialog.current?.showModal()
-    dialog.current?.focus()
   }, [])
+
+  useEffect(() => {
+    dialog.current?.focus()
+  }, [title])
 
   return (
     <dialog
@@ -33,7 +38,14 @@ export const Sheet = ({ title, bar, onClose, children }: Props) => {
     >
       <div className={`sheet-bar ${bar ? 'custom' : ''}`} {...swipe}>
         {bar}
-        <RoundButton icon="close" label="Close" look={bar ? 'glass' : 'flat'} onClick={onClose} />
+        {closeButton && (
+          <RoundButton
+            icon={onBack ? 'back' : 'close'}
+            label={onBack ? 'Back' : 'Close'}
+            look={bar ? 'glass' : 'flat'}
+            onClick={onBack ?? onClose}
+          />
+        )}
         {!bar && <h2 id={titleId}>{title}</h2>}
       </div>
       <div className="sheet-content">{children}</div>

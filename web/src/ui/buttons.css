@@ -22,6 +22,11 @@
   background: var(--selected);
 }
 
+.destructive {
+  background: rgb(233 21 45 / 0.13);
+  color: var(--deep-red);
+}
+
 .wide-button {
   display: flex;
   width: 100%;

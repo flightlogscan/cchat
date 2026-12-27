@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import type { Person } from '../state/api.ts'
 import { usePeople } from '../state/friends.ts'
 import { replaceRoute } from '../state/route.ts'
 import { SearchField } from '../ui/SearchField.tsx'
@@ -7,6 +8,7 @@ import './AddFriendSheet.css'
 import { FoundPeople } from './FoundPeople.tsx'
 import { FriendRequests } from './FriendRequests.tsx'
 import { InviteLink } from './InviteLink.tsx'
+import { PersonSheet } from './PersonSheet.tsx'
 
 const close = () => {
   replaceRoute({ name: 'chats' })
@@ -14,8 +16,24 @@ const close = () => {
 
 export const AddFriendSheet = () => {
   const [typed, setTyped] = useState('')
-  const { people, update } = usePeople(typed)
+  const [opened, setOpened] = useState<Person>()
+  const { people, update, remove } = usePeople(typed)
   const searching = typed.trim() !== ''
+  if (opened) {
+    return (
+      <PersonSheet
+        id={opened.id}
+        name={opened.name}
+        onClose={() => {
+          setOpened(undefined)
+        }}
+        onBlocked={() => {
+          remove(opened.id)
+          setOpened(undefined)
+        }}
+      />
+    )
+  }
   return (
     <Sheet
       title="Add a Friend"
@@ -35,9 +53,9 @@ export const AddFriendSheet = () => {
       <div className="friend-tray">
         <div className={searching ? 'covered' : ''}>
           <InviteLink />
-          <FriendRequests />
+          <FriendRequests onOpen={setOpened} />
         </div>
-        {searching && <FoundPeople people={people} onAsked={update} />}
+        {searching && <FoundPeople people={people} onAsked={update} onOpen={setOpened} />}
       </div>
     </Sheet>
   )

@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import type { Toilet } from '../state/api.ts'
 import { replaceRoute } from '../state/route.ts'
-import { signOut } from '../state/store.ts'
-import { WideButton } from '../ui/buttons.tsx'
+import { NavigationCard } from '../ui/NavigationCard.tsx'
 import { Plate } from '../ui/Plate.tsx'
 import '../ui/Say.css'
 import { Sheet } from '../ui/Sheet.tsx'
+import { BlockedPeople } from './BlockedPeople.tsx'
 import { DeleteAccount } from './DeleteAccount.tsx'
 import { ProfileName } from './ProfileName.tsx'
 import './ProfileSheet.css'
+import { Settings } from './Settings.tsx'
 import { Toilets } from './Toilets.tsx'
 
 interface Props {
@@ -23,38 +24,53 @@ const close = () => {
 }
 
 export const ProfileSheet = ({ id, name, username, toilets }: Props) => {
-  const [deleting, setDeleting] = useState(false)
-  if (deleting) {
-    return (
-      <DeleteAccount
-        onClose={() => {
-          setDeleting(false)
-        }}
-      />
-    )
+  const [showing, setShowing] = useState<'profile' | 'settings' | 'blocked' | 'deleting'>('profile')
+  const openSettings = () => {
+    setShowing('settings')
   }
-  return (
-    <Sheet title="Profile" onClose={close}>
-      <div className="profile">
-        <div className="say">
-          <Plate person={id} size={88} />
-          <ProfileName name={name} />
-          <p>{username}</p>
-        </div>
-        <Toilets toilets={toilets} />
-        <WideButton look="card" onClick={() => void signOut()}>
-          Sign Out
-        </WideButton>
-        <button
-          type="button"
-          className="delete-account"
-          onClick={() => {
-            setDeleting(true)
+  switch (showing) {
+    case 'deleting':
+      return <DeleteAccount onClose={openSettings} />
+    case 'blocked':
+      return (
+        <Sheet title="Blocked People" onBack={openSettings} onClose={close}>
+          <BlockedPeople />
+        </Sheet>
+      )
+    case 'settings':
+      return (
+        <Sheet
+          title="Settings"
+          onBack={() => {
+            setShowing('profile')
           }}
+          onClose={close}
         >
-          Delete Account
-        </button>
-      </div>
-    </Sheet>
-  )
+          <Settings
+            onBlocked={() => {
+              setShowing('blocked')
+            }}
+            onDelete={() => {
+              setShowing('deleting')
+            }}
+          />
+        </Sheet>
+      )
+    case 'profile':
+      return (
+        <Sheet title="Profile" onClose={close}>
+          <div className="profile">
+            <div className="say">
+              <Plate person={id} size={88} />
+              <ProfileName name={name} />
+              <p>{username}</p>
+            </div>
+            <Toilets toilets={toilets} />
+            <NavigationCard icon="gear" onClick={openSettings}>
+              Settings
+            </NavigationCard>
+          </div>
+        </Sheet>
+      )
+  }
 }

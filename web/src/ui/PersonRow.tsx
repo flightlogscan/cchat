@@ -3,9 +3,23 @@ import type { Person } from '../state/api.ts'
 import { FriendFace } from './Face.tsx'
 import './PersonRow.css'
 
-export const PersonRow = ({ person, children }: { person: Person; children: ReactNode }) => (
+interface Props {
+  person: Person
+  onOpen?: () => void
+  children: ReactNode
+}
+
+export const PersonRow = ({ person, onOpen, children }: Props) => (
   <li className="row">
     <FriendFace person={person.id} />
+    {onOpen && (
+      <button
+        type="button"
+        className="person-open"
+        aria-label={`Block or report ${person.name}`}
+        onClick={onOpen}
+      />
+    )}
     <span className="row-text">
       <span className="person">
         <span className="row-name">{person.name}</span>

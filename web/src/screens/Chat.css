@@ -11,6 +11,13 @@
   left: 16px;
 }
 
+.chat-more {
+  position: absolute;
+  z-index: 1;
+  top: 16px;
+  right: 16px;
+}
+
 .chat-friend {
   position: absolute;
   z-index: 1;

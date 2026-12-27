@@ -1,0 +1,29 @@
+namespace cchat
+
+priv fn insert_block(user: i64, blocked: i64) -> bool needs { Db } fails { Problem } {
+    let saved = first_row(
+        """
+        INSERT INTO blocks (blocker, blocked) SELECT ?, id FROM users WHERE id = ?
+        ON CONFLICT DO UPDATE SET blocked = excluded.blocked
+        RETURNING blocked
+        """,
+        [int(user), int(blocked)],
+    )?
+    saved is .Some(_)
+}
+
+priv fn delete_block(user: i64, blocked: i64) needs { Db } fails { Problem } {
+    run("DELETE FROM blocks WHERE blocker = ? AND blocked = ?", [int(user), int(blocked)])?
+}
+
+priv fn load_blocked(user: i64) -> Vec<Person> needs { Db } fails { Problem } {
+    let found = rows(
+        """
+        SELECT u.id, u.name, coalesce(u.username, '') AS username, 'blocked' AS friendship
+        FROM blocks b JOIN users u ON u.id = b.blocked
+        WHERE b.blocker = ? ORDER BY u.name
+        """,
+        [int(user)],
+    )?
+    [read_person(row) for row in found]
+}

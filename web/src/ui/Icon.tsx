@@ -68,6 +68,35 @@ const shapes = {
       />
     </>
   ),
+  blocked: (
+    <>
+      <path
+        d="M5.6 5.6l12.8 12.8M21 12a9 9 0 1 1-18 0 9 9 0 0 1 18 0z"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="2.4"
+        strokeLinecap="round"
+      />
+    </>
+  ),
+  gear: (
+    <>
+      <circle cx="12" cy="12" r="5.6" fill="none" stroke="currentColor" strokeWidth="4" />
+      <path
+        d="M19.0 12.0L22.0 12.0M16.9 16.9L19.1 19.1M12.0 19.0L12.0 22.0M7.1 16.9L4.9 19.1M5.0 12.0L2.0 12.0M7.1 7.1L4.9 4.9M12.0 5.0L12.0 2.0M16.9 7.1L19.1 4.9"
+        fill="none"
+        stroke="currentColor"
+        strokeWidth="3.6"
+      />
+    </>
+  ),
+  more: (
+    <>
+      <circle cx="5" cy="12" r="2" fill="currentColor" />
+      <circle cx="12" cy="12" r="2" fill="currentColor" />
+      <circle cx="19" cy="12" r="2" fill="currentColor" />
+    </>
+  ),
   send: (
     <>
       <path

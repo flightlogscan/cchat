@@ -7,7 +7,7 @@ priv fn create_invite(s: Session) -> Invite needs { Db } fails { Problem } {
 }
 
 priv fn find_inviter(s: Session, code: str) -> Inviter needs { Db } fails { Problem } {
-    let .Some(inviter) = load_inviter(code, s.now)? else { fail problem(404, "That invite doesn't exist or has expired.") }
+    let .Some(inviter) = load_inviter(s.user, code, s.now)? else { fail problem(404, "That invite doesn't exist or has expired.") }
     if inviter.id == s.user { fail problem(400, "That's your own invite.") }
     inviter
 }
