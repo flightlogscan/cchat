@@ -5,11 +5,11 @@ on:
     paths: [server/**, .github/workflows/server.yml]
   push:
     branches: [main]
-    paths: [server/**, .github/workflows/server.yml]
+    paths: [server/**, web/**, .github/workflows/server.yml]
 
 concurrency:
-  group: server-${{ github.head_ref || github.run_id }}
-  cancel-in-progress: true
+  group: server-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 permissions:
   contents: read
@@ -38,3 +38,12 @@ jobs:
           npm run dev &
           curl -fsS --retry 60 --retry-delay 1 --retry-connrefused -o /dev/null http://localhost:8787/health
           npm run e2e
+      - name: Build web app
+        if: github.event_name == 'push'
+        run: npm ci && npm run build
+        working-directory: web
+      - name: Deploy
+        if: github.event_name == 'push'
+        run: npm run deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CCHAT_CLOUDFLARE_DEPLOY_TOKEN }}

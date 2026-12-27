@@ -3,9 +3,6 @@ name: Web
 on:
   pull_request:
     paths: [web/**, .github/workflows/web.yml]
-  push:
-    branches: [main]
-    paths: [web/**, .github/workflows/web.yml]
 
 concurrency:
   group: web-${{ github.head_ref || github.run_id }}

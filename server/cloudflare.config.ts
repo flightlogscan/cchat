@@ -1,6 +1,7 @@
 import { bindings, defineConfig, exports } from "cf/config";
 
 export default defineConfig({
+	accountId: "f33b7d1057010d23b86c77007dbd6d05",
 	worker: {
 		name: "cchat",
 		compatibilityDate: "2026-12-22",
