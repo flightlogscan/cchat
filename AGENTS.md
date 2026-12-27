@@ -7,6 +7,7 @@
 - While editing server code, check with `blood check app` in `server/`, and save `npm run build` for before you push.
 - Never `sleep` or poll for GitHub checks. Subscribe to the pull request and end your turn.
 - Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `server/.env`. Without them, use `npm run demo`. `APP_ORIGIN` is the web address people use.
+- `npm run deploy` in `server/` puts the server and web app online at https://cchat.cchat-server.workers.dev, with the Google keys from `server/.env`. Sign in once with `npx cf auth login`. Apply new migrations first with the `migrate` command from `package.json` without `--local`.
 - After changing SQL or live updates, also run `npm run e2e` in `server/` while `npm run dev` is running there.
 - Local server data is in `server/.cloudflare/state`. Delete it to start over.
 - Follow `blood guide style` and `blood guide naming`.
