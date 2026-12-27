@@ -3,17 +3,19 @@
 	"private": true,
 	"type": "module",
 	"scripts": {
-		"migrate": "cf d1 migrations apply 00000000-0000-4000-8000-000000000000 --local",
+		"migrate": "cf d1 migrations apply fee3b438-fe76-4cb8-9803-75929a47c21b --local",
 		"dev": "npm run migrate && CCHAT_DEV_SIGN_IN=1 artery dev",
 		"lint": "blood lint app",
 		"test": "artery test cchat.rules",
 		"build": "npm test && npm run lint && artery build",
+		"deploy": "npm --prefix ../web run build && npm test && npm run lint && APP_ORIGIN=https://cchat.cchat-server.workers.dev artery deploy --secrets-file .env",
 		"e2e": "node --test --test-force-exit tests/chat.e2e.js"
 	},
 	"devDependencies": {
-		"artery-workers": "0.3.0",
-		"cf": "^1.2.0",
-		"wrangler": "^4.177.0"
+		"@cloudflare/vite-plugin": "^2.2.3",
+		"artery-workers": "0.4.0",
+		"cf": "^1.4.0",
+		"vite": "^8.4.6"
 	},
 	"engines": {
 		"node": ">=24"
