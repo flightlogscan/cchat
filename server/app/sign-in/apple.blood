@@ -1,0 +1,77 @@
+namespace cchat
+
+const APPLE_SIGN_IN: str = "https://appleid.apple.com/auth/authorize"
+const APPLE_TOKENS: str = "https://appleid.apple.com/auth/token"
+const APPLE_REVOKE: str = "https://appleid.apple.com/auth/revoke"
+
+@derive(std.Json)
+struct AppleTokens { id_token: str, refresh_token: str }
+
+@derive(std.Json)
+struct AppleIdentity { sub: str, nonce: Option<str> }
+
+@derive(std.Json)
+struct AppleUser { name: Option<AppleName> }
+
+@derive(std.Json) @std.Json(rename_all: "camelCase")
+struct AppleName { first_name: Option<str>, last_name: Option<str> }
+
+priv fn apple_address(callback: str, attempt: Attempt) -> str needs { artery.Vars } fails { Problem } {
+    let query = form_encode([
+        ("response_type", "code"),
+        ("response_mode", "form_post"),
+        ("scope", "name"),
+        ("client_id", setting("APPLE_CLIENT_ID")?),
+        ("redirect_uri", callback.clone()),
+        ("state", attempt.state.clone()),
+        ("nonce", challenge_for(attempt.verifier)),
+    ])
+    "$APPLE_SIGN_IN?$query"
+}
+
+priv fn apple_account(callback: str, grant: Grant, verifier: str) -> Account needs { artery.Vars, artery.Fetch } fails { Problem } {
+    let res = ask_apple(APPLE_TOKENS, [
+        ("grant_type", "authorization_code"),
+        ("code", grant.code.clone()),
+        ("client_id", setting("APPLE_CLIENT_ID")?),
+        ("client_secret", setting("APPLE_CLIENT_SECRET")?),
+        ("redirect_uri", callback.clone()),
+    ])?
+    let tokens = try { std.json.decode<AppleTokens>(res.text_body())? } catch { std.json.Bad { .. } => fail problem(502, "apple: unexpected tokens") }
+    let identity = read_identity(tokens.id_token)?
+    if identity.nonce != .Some(challenge_for(verifier)) { fail problem(400, "apple: the nonce doesn't match") }
+    Account { id: identity.sub.clone(), name: apple_name(grant.user ?? ""), refresh_token: .Some(tokens.refresh_token.clone()) }
+}
+
+priv fn revoke_apple(refresh_token: str) needs { artery.Vars, artery.Fetch } fails { Problem } {
+    let _ = ask_apple(APPLE_REVOKE, [
+        ("token", refresh_token.clone()),
+        ("token_type_hint", "refresh_token"),
+        ("client_id", setting("APPLE_CLIENT_ID")?),
+        ("client_secret", setting("APPLE_CLIENT_SECRET")?),
+    ])?
+}
+
+priv fn ask_apple(url: str, fields: Vec<(str, str)>) -> artery.Response needs { artery.Fetch } fails { Problem } {
+    let res = try { artery.Fetch.send(form_request(url, fields))? } catch { e => fail problem(502, "apple: ${e.reason}") }
+    if res.status != 200 { fail problem(502, "apple: $url answered ${res.status}") }
+    res
+}
+
+priv fn read_identity(id_token: str) -> AppleIdentity fails { Problem } {
+    let parts = id_token.split(".")
+    if parts.len() != 3 { fail problem(502, "apple: unexpected identity") }
+    try {
+        let claims = std.enc.base64_decode_vec(std.bytes.of_str(parts[1]), .UrlNoPad)?
+        std.json.decode_bytes<AppleIdentity>(claims)?
+    } catch {
+        std.Malformed { .. } => fail problem(502, "apple: unexpected identity"),
+        std.json.Bad { .. } => fail problem(502, "apple: unexpected identity"),
+    }
+}
+
+priv fn apple_name(user: str) -> Option<str> {
+    let shared = try { std.json.decode<AppleUser>(user)? } catch { std.json.Bad { .. } => return .None }
+    let .Some(name) = shared.name else { return .None }
+    .Some("${name.first_name ?? ""} ${name.last_name ?? ""}")
+}

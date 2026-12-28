@@ -14,7 +14,7 @@ const portOf = (server: Pick<Server, 'address'> | null) => {
 
 beforeAll(async () => {
   backend = createHttpServer((request, response) => {
-    response.setHeader('set-cookie', 'sid=token; HttpOnly; Secure; Path=/')
+    response.setHeader('set-cookie', 'sid=token; HttpOnly; Secure; SameSite=None; Path=/')
     response.end(`backend ${request.url ?? ''}`)
   })
   backend.on('upgrade', (request, socket) =>
@@ -59,7 +59,7 @@ test.each(['/', '/menu', '/chatsworth'])('serves %s from the web app', async (pa
 
 test('lets browsers keep the sign-in cookie over plain HTTP', async () => {
   const response = await fetch(`${url}/me`)
-  expect(response.headers.get('set-cookie')).toBe('sid=token; HttpOnly; Path=/')
+  expect(response.headers.get('set-cookie')).toBe('sid=token; HttpOnly; SameSite=Lax; Path=/')
 })
 
 test('leaves the pretend location out of the normal app', async () => {

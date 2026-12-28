@@ -33,6 +33,10 @@ priv fn int_or_null(value: Option<i64>) -> artery.Value {
     if value is .Some(v) { int(v) } else { artery.Value.Null }
 }
 
+priv fn text_or_null(value: Option<str>) -> artery.Value {
+    if value is .Some(v) { text(v) } else { artery.Value.Null }
+}
+
 priv fn read_real(row: artery.Row, column: str) -> f64 {
     match row.get(column) {
         artery.Value.Real { value } => value,

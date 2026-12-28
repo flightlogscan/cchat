@@ -3,6 +3,10 @@ namespace cchat
 const ATTEMPT_SECONDS: i64 = 10 * 60
 const NAMELESS: str = "New friend"
 
+priv fn was_canceled(error: Option<str>) -> bool {
+    error is .Some("access_denied") || error is .Some("user_cancelled_authorize")
+}
+
 priv fn start_sign_in(name: str) -> Started needs { Db, artery.Vars } fails { Problem } {
     let provider = provider_named(name)?
     let attempt = new_attempt()?
@@ -15,16 +19,24 @@ priv fn finish_sign_in(
     attempt: Option<str>,
     state: Option<str>,
     code: Option<str>,
+    user: Option<str>,
 ) -> SignedIn needs { Db, artery.Vars, artery.Fetch } fails { Problem } {
     let provider = provider_named(name)?
     let .Some(verifier) = verifier_for(attempt ?? "", state ?? "") else { fail problem(400, "sign-in: the state doesn't match") }
     let .Some(granted) = code else { fail problem(400, "sign-in: no code") }
-    let account = provider_account(provider, granted, verifier)?
+    let account = provider_account(provider, Grant { code: granted.clone(), user: user.clone() }, verifier)?
     if account.id.is_empty() { fail problem(502, "sign-in: the account has no id") }
     let shown = try { clean_name(account.name ?? "")? } catch { Problem { .. } => NAMELESS.clone() }
-    let user = save_user(provider_name(provider), account.id, shown)?
-    let token = insert_session(user.id)?
-    SignedIn { user, token }
+    let saved = save_user(provider_name(provider), account.id, shown, account.refresh_token)?
+    let token = insert_session(saved.id)?
+    SignedIn { user: saved, token }
+}
+
+priv fn leave_provider(left: LeftProvider) -> str needs { artery.Vars, artery.Fetch } {
+    try {
+        revoke_access(provider_named(left.provider)?, left.refresh_token)?
+        ""
+    } catch { Problem { message, .. } => "sign-in: access wasn't revoked: $message" }
 }
 
 priv fn verifier_for(attempt: str, state: str) -> Option<str> {

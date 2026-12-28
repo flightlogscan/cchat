@@ -44,14 +44,20 @@ priv fn decline_request(s: Session, id: i64) -> PersonId needs { Db } fails { Pr
     PersonId { id }
 }
 
-priv fn delete_account(s: Session) -> Deleted needs { Db, Inbox } fails { Problem } {
+priv fn delete_account(s: Session) -> Deleted needs { Db, Inbox, artery.Vars, artery.Fetch } fails { Problem } {
     let connections = load_connections(s.user)?
-    delete_user(s.user)?
+    let left = delete_user(s.user)?
     let missed = 0u64
     for id in connections {
         try { tell_friend(id)? } catch { artery.BindingError { .. } => missed += 1 }
     }
-    Deleted { id: s.user, missed: if missed > 0 { "live update: $missed people missed a deletion" } else { "" } }
+    let problems: Vec<str> = []
+    if missed > 0 { problems.push("live update: $missed people missed a deletion") }
+    if left is .Some(provider) {
+        let kept = leave_provider(provider)
+        if !kept.is_empty() { problems.push(kept) }
+    }
+    Deleted { id: s.user, missed: std.text.join(problems, "; ") }
 }
 
 priv fn tell_friend(id: i64) needs { Inbox } fails { artery.BindingError } {

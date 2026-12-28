@@ -14,4 +14,6 @@ struct Person { id: i64, name: str, username: str, friendship: str }
 
 struct Requested { person: Person, missed: str }
 
+struct LeftProvider { provider: str, refresh_token: str }
+
 struct Deleted { id: i64, missed: str }

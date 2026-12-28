@@ -1,10 +1,12 @@
 namespace cchat
 
 @derive(Copy)
-enum Provider { Google }
+enum Provider { Google, Apple }
 
 struct Attempt { state: str, verifier: str }
 
 struct Started { address: str, attempt: Attempt }
 
-struct Account { id: str, name: Option<str> }
+struct Grant { code: str, user: Option<str> }
+
+struct Account { id: str, name: Option<str>, refresh_token: Option<str> }
