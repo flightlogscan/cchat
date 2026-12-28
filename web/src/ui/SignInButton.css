@@ -1,0 +1,27 @@
+.sign-in-button {
+  flex: none;
+  min-height: calc(46.5 * var(--pt));
+  font: 500 var(--title-3) var(--sans);
+  text-decoration: none;
+}
+
+.sign-in-button + .sign-in-button {
+  margin-top: 12px;
+}
+
+.sign-in-button svg {
+  width: calc(20 * var(--pt));
+  height: calc(20 * var(--pt));
+}
+
+.sign-in-button.apple {
+  background: #000;
+  color: #fff;
+}
+
+.sign-in-button.google {
+  border: 1px solid #747775;
+  background: #fff;
+  color: #1f1f1f;
+  font-family: 'Google Sans', var(--sans);
+}

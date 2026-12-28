@@ -1,8 +1,8 @@
 import { rememberPlace } from '../state/signIn.ts'
-import './GoogleButton.css'
+import './SignInButton.css'
 
 export const GoogleButton = () => (
-  <a className="wide-button google-button" href="/sign-in/google" onClick={rememberPlace}>
+  <a className="wide-button sign-in-button google" href="/sign-in/google" onClick={rememberPlace}>
     <svg viewBox="0 0 48 48" aria-hidden="true">
       <path
         fill="#EA4335"

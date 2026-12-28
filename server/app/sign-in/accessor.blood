@@ -8,6 +8,7 @@ priv fn new_attempt() -> Attempt needs { Db } fails { Problem } {
 priv fn provider_named(name: str) -> Provider fails { Problem } {
     match name {
         "google" => .Google,
+        "apple" => .Apple,
         _ => fail problem(404, "sign-in: no provider called $name"),
     }
 }
@@ -15,22 +16,32 @@ priv fn provider_named(name: str) -> Provider fails { Problem } {
 priv fn provider_name(provider: Provider) -> str {
     match provider {
         .Google => "google",
+        .Apple => "apple",
     }
 }
 
 priv fn provider_address(provider: Provider, attempt: Attempt) -> str needs { artery.Vars } fails { Problem } {
     match provider {
         .Google => google_address(callback_for(provider)?, attempt)?,
+        .Apple => apple_address(callback_for(provider)?, attempt)?,
     }
 }
 
 priv fn provider_account(
     provider: Provider,
-    code: str,
+    grant: Grant,
     verifier: str,
 ) -> Account needs { artery.Vars, artery.Fetch } fails { Problem } {
     match provider {
-        .Google => google_account(callback_for(provider)?, code, verifier)?,
+        .Google => google_account(callback_for(provider)?, grant.code, verifier)?,
+        .Apple => apple_account(callback_for(provider)?, grant, verifier)?,
+    }
+}
+
+priv fn revoke_access(provider: Provider, refresh_token: str) needs { artery.Vars, artery.Fetch } fails { Problem } {
+    match provider {
+        .Google => {},
+        .Apple => revoke_apple(refresh_token)?,
     }
 }
 
@@ -42,6 +53,16 @@ priv fn setting(name: str) -> str needs { artery.Vars } fails { Problem } {
     let value = artery.Vars.get(name) ?? ""
     if value.is_empty() { fail problem(501, "sign-in: $name is missing") }
     value
+}
+
+priv fn challenge_for(verifier: str) -> str {
+    std.enc.base64_str(std.crypto.sha256(std.bytes.of_str(verifier)), .UrlNoPad)
+}
+
+priv fn form_request(url: str, fields: Vec<(str, str)>) -> artery.Request {
+    let req = artery.Request { method: "POST", url: url.clone(), body: std.bytes.of_str(form_encode(fields)) }
+    req.headers.set("content-type", "application/x-www-form-urlencoded")
+    req
 }
 
 priv fn form_encode(fields: Vec<(str, str)>) -> str {

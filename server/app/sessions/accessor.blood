@@ -7,15 +7,15 @@ const FIND_SESSION: str = """
     """
 
 const SAVE_USER: str = """
-    INSERT INTO users (provider, account_id, name) VALUES (?, ?, ?)
-    ON CONFLICT (provider, account_id) DO UPDATE SET account_id = excluded.account_id
+    INSERT INTO users (provider, account_id, name, refresh_token) VALUES (?, ?, ?, ?)
+    ON CONFLICT (provider, account_id) DO UPDATE SET refresh_token = excluded.refresh_token
     RETURNING id, name
     """
 
 const INSERT_SESSION: str = "INSERT INTO sessions (token, user_id) VALUES (lower(hex(randomblob(32))), ?) RETURNING token"
 
-priv fn save_user(provider: str, account: str, name: str) -> User needs { Db } fails { Problem } {
-    let user = one_row(SAVE_USER, [text(provider), text(account), text(name)])?
+priv fn save_user(provider: str, account: str, name: str, refresh_token: Option<str>) -> User needs { Db } fails { Problem } {
+    let user = one_row(SAVE_USER, [text(provider), text(account), text(name), text_or_null(refresh_token)])?
     User { id: user.int("id"), name: user.text("name") }
 }
 

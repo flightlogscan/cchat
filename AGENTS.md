@@ -7,7 +7,8 @@
 - While editing server code, check with `blood check app` in `server/`, and save `npm run build` for before you push.
 - Never `sleep` or poll for GitHub checks. Subscribe to the pull request and end your turn.
 - Google sign-in needs `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` in `server/.env`. Without them, use `npm run demo`. `APP_ORIGIN` is the web address people use.
-- Merging to `main` applies new migrations to the live database, then deploys the server and web app to https://cchat.cchat-server.workers.dev (`.github/workflows/server.yml`). The old code runs during migrations, so they must only add. The Google keys are already on Cloudflare; deploys keep them.
+- Apple sign-in needs `APPLE_CLIENT_ID` (the Services ID), `APPLE_TEAM_ID`, `APPLE_KEY_ID` and `APPLE_PRIVATE_KEY` (the `.p8` file's text). Apple refuses localhost, so it only works on the live site. `server/worker.js` wraps the built Worker to sign Apple's client secret, because Blood has no P-256.
+- Merging to `main` applies new migrations to the live database, then deploys the server and web app to https://cchat.cchat-server.workers.dev (`.github/workflows/server.yml`). The old code runs during migrations, so they must only add. The Google and Apple keys live on Cloudflare; deploys keep them and fail if one is missing.
 - After changing SQL or live updates, also run `npm run e2e` in `server/` while `npm run dev` is running there.
 - Local server data is in `server/.cloudflare/state`. Delete it to start over.
 - Follow `blood guide style` and `blood guide naming`.

@@ -13,6 +13,8 @@ const PERSON: str = """
     WHERE NOT EXISTS (SELECT 1 FROM kept_apart WHERE user_id = ?1 AND other_id = u.id)
     """
 
+const DELETE_USER: str = "DELETE FROM users WHERE id = ? RETURNING provider, refresh_token"
+
 const AFTER_Z: str = "{"
 
 priv fn save_name(user: i64, name: str) needs { Db } fails { Problem } {
@@ -72,8 +74,10 @@ priv fn load_connections(user: i64) -> Vec<i64> needs { Db } fails { Problem } {
     [row.int("id") for row in found]
 }
 
-priv fn delete_user(user: i64) needs { Db } fails { Problem } {
-    run("DELETE FROM users WHERE id = ?", [int(user)])?
+priv fn delete_user(user: i64) -> Option<LeftProvider> needs { Db } fails { Problem } {
+    let .Some(row) = first_row(DELETE_USER, [int(user)])? else { return .None }
+    if row.is_null("refresh_token") { return .None }
+    .Some(LeftProvider { provider: row.text("provider"), refresh_token: row.text("refresh_token") })
 }
 
 priv fn read_person(row: artery.Row) -> Person {

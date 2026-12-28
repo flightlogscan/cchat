@@ -1,0 +1,90 @@
+namespace cchat
+
+const VERIFIER: str = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+const NONCE: str = "E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM"
+
+priv fn set_up_apple() needs { artery.VarsControl } {
+    artery.VarsControl.set("APP_ORIGIN", "https://crapchat.test")
+    artery.VarsControl.set("APPLE_CLIENT_ID", "test.crapchat.web")
+    artery.VarsControl.set("APPLE_CLIENT_SECRET", "signed")
+}
+
+priv fn return_from_apple(form: str) -> artery.Request {
+    let req = artery.Request { method: "POST", url: "http://localhost/sign-in/apple/callback", body: std.bytes.of_str(form) }
+    req.headers.set("content-type", "application/x-www-form-urlencoded")
+    req.headers.set("cookie", "sign_in_attempt=state.$VERIFIER")
+    req
+}
+
+priv fn answer_tokens(nonce: str) needs { artery.FetchControl } {
+    let claims = std.enc.base64_str(std.bytes.of_str("{\"iss\":\"https://appleid.apple.com\",\"sub\":\"001.abc\",\"nonce\":\"$nonce\"}"), .UrlNoPad)
+    let tokens = "{\"access_token\":\"a\",\"refresh_token\":\"keep\",\"id_token\":\"e30.$claims.c2ln\"}"
+    artery.FetchControl.reply(APPLE_TOKENS, artery.Response.json(200, tokens))
+}
+
+test "starting with Apple asks for the name and hides the verifier" {
+    provide { artery.Testing, Db.Memory } {
+        set_up_apple()
+        let address = provider_address(.Apple, Attempt { state: "state", verifier: VERIFIER.clone() })?
+        assert address.contains("response_mode=form_post&scope=name&")
+        assert address.contains("redirect_uri=https%3A%2F%2Fcrapchat.test%2Fsign-in%2Fapple%2Fcallback&")
+        assert address.contains("nonce=$NONCE")
+        assert !address.contains(VERIFIER) && !address.contains("signed")
+    }
+}
+
+test "a code Apple accepts signs its account in with the shared name" {
+    provide { artery.Testing, Db.Memory, Inbox.Live, App.Live } {
+        set_up_apple()
+        answer_tokens(NONCE)
+        artery.D1Control.answer(SAVE_USER, [artery.Row { columns: ["id", "name"], values: [int(1), text("Ada Lovelace")] }])
+        artery.D1Control.answer(INSERT_SESSION, [artery.Row { columns: ["token"], values: [text("fresh")] }])
+        let user = artery.url_encode("{\"name\":{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}}")
+        let res = App.handle(return_from_apple("state=state&code=a%2Fb&user=$user"))
+        assert res.headers.get("location") == .Some("/")
+        assert (res.headers.get("set-cookie") ?? "").starts_with("sid=fresh; HttpOnly; Secure;")
+        let form = artery.FetchControl.sent()[0].text()
+        assert artery.form_param(form, "code") == .Some("a/b")
+        assert artery.form_param(form, "client_secret") == .Some("signed")
+    }
+}
+
+test "a code from someone else's sign-in is refused" {
+    provide { artery.Testing, Db.Memory, Inbox.Live, App.Live } {
+        set_up_apple()
+        answer_tokens("another")
+        let res = App.handle(return_from_apple("state=state&code=code"))
+        assert res.headers.get("location") == .Some("/#/sign-in-failed")
+        assert res.headers.get("set-cookie") is .None
+    }
+}
+
+test "canceling at Apple goes back without an error" {
+    provide { artery.Testing, Db.Memory, Inbox.Live, App.Live } {
+        set_up_apple()
+        let res = App.handle(return_from_apple("state=state&error=user_cancelled_authorize"))
+        assert res.headers.get("location") == .Some("/")
+        assert res.headers.get("set-cookie") is .None
+    }
+}
+
+test "Apple's name is optional" {
+    assert apple_name("{\"name\":{\"firstName\":\"Ada\",\"lastName\":\"Lovelace\"}}") == .Some("Ada Lovelace")
+    assert apple_name("") is .None
+}
+
+test "deleting an account gives up its access to Apple, even when Apple is down" {
+    provide { artery.Testing, Db.Memory, Inbox.Live, App.Live } {
+        set_up_apple()
+        sign_in_until(0, 100)
+        let columns: Vec<str> = ["provider", "refresh_token"]
+        artery.D1Control.answer(DELETE_USER, [artery.Row { columns, values: [text("apple"), text("keep")] }])
+        artery.FetchControl.reply(APPLE_REVOKE, artery.Response.text(200, ""))
+        let deleted = App.handle(signed_in("DELETE", "/me", ""))
+        assert deleted.status == 200 && deleted.log.is_empty()
+        assert artery.form_param(artery.FetchControl.sent()[0].text(), "token") == .Some("keep")
+        artery.FetchControl.reply(APPLE_REVOKE, artery.Response.text(503, ""))
+        let unanswered = App.handle(signed_in("DELETE", "/me", ""))
+        assert unanswered.status == 200 && unanswered.log.contains("wasn't revoked")
+    }
+}

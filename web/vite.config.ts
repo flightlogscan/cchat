@@ -26,7 +26,9 @@ const keepCookies =
     proxy.on('proxyRes', ({ headers }) => {
       const cookies = headers['set-cookie']
       if (!cookies) return
-      headers['set-cookie'] = cookies.map((cookie) => cookie.replace(/; *Secure/i, ''))
+      headers['set-cookie'] = cookies.map((cookie) =>
+        cookie.replace(/; *Secure/i, '').replace(/SameSite=None/i, 'SameSite=Lax'),
+      )
       delete demoSession.cookie
     })
   }

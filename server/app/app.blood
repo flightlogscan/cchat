@@ -20,6 +20,16 @@ pub service App {
         @artery.from(query) error: Option<str>,
     ) -> artery.Response
 
+    @artery.post("/sign-in/{provider}/callback")
+    fn finish_posted_sign_in(
+        provider: str,
+        @artery.from(cookie) sign_in_attempt: Option<str>,
+        @artery.from(form) state: Option<str>,
+        @artery.from(form) code: Option<str>,
+        @artery.from(form) user: Option<str>,
+        @artery.from(form) error: Option<str>,
+    ) -> artery.Response
+
     @artery.delete("/sessions")
     fn sign_out(@artery.from(cookie) sid: Option<str>) -> artery.Response fails { Problem }
 
@@ -114,14 +124,18 @@ pub layer App.Live: App needs { Db, Inbox, artery.Vars, artery.Fetch } {
         code: Option<str>,
         error: Option<str>,
     ) -> artery.Response {
-        if error is .Some("access_denied") { return artery.Response.redirect("/") }
-        try {
-            let signed_in = finish_sign_in(provider, sign_in_attempt, state, code)?
-            let res = artery.Response.redirect("/")
-            res.headers.add("set-cookie", session_cookie(signed_in.token, SESSION_SECONDS))
-            res.headers.add("set-cookie", attempt_cookie("", 0))
-            res
-        } catch { Problem { message, .. } => sign_in_failed(message) }
+        finish_with(provider, sign_in_attempt, state, code, .None, error)
+    }
+
+    fn finish_posted_sign_in(
+        provider: str,
+        sign_in_attempt: Option<str>,
+        state: Option<str>,
+        code: Option<str>,
+        user: Option<str>,
+        error: Option<str>,
+    ) -> artery.Response {
+        finish_with(provider, sign_in_attempt, state, code, user, error)
     }
 
     fn sign_out(sid: Option<str>) -> artery.Response fails { Problem } {
@@ -219,6 +233,24 @@ pub layer App.Live: App needs { Db, Inbox, artery.Vars, artery.Fetch } {
     }
 }
 
+priv fn finish_with(
+    provider: str,
+    attempt: Option<str>,
+    state: Option<str>,
+    code: Option<str>,
+    user: Option<str>,
+    error: Option<str>,
+) -> artery.Response needs { Db, artery.Vars, artery.Fetch } {
+    if was_canceled(error) { return artery.Response.redirect("/") }
+    try {
+        let signed_in = finish_sign_in(provider, attempt, state, code, user)?
+        let res = artery.Response.redirect("/")
+        res.headers.add("set-cookie", session_cookie(signed_in.token, SESSION_SECONDS))
+        res.headers.add("set-cookie", attempt_cookie("", 0))
+        res
+    } catch { Problem { message, .. } => sign_in_failed(message) }
+}
+
 priv fn reply_blocked(status: u16, changed: Blocked) -> artery.Response {
     let res = reply(status, PersonId { id: changed.id })
     res.log = changed.missed.clone()
@@ -230,7 +262,7 @@ priv fn session_cookie(token: str, max_age: i64) -> str {
 }
 
 priv fn attempt_cookie(attempt: str, max_age: i64) -> str {
-    "sign_in_attempt=$attempt; HttpOnly; Secure; SameSite=Lax; Path=/sign-in; Max-Age=$max_age"
+    "sign_in_attempt=$attempt; HttpOnly; Secure; SameSite=None; Path=/sign-in; Max-Age=$max_age"
 }
 
 priv fn sign_in_failed(reason: str) -> artery.Response {
